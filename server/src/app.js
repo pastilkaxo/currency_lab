@@ -8,6 +8,7 @@ import { authRouter, optionalAuth, requireAdmin, requireAuth } from './auth.js';
 import { apiRouter, publicRouter } from './routes/api.js';
 import { adminRouter } from './routes/admin.js';
 import { createHistoryProvider } from './history.js';
+import { createNbpProvider } from './nbp.js';
 
 // Версия и коммит для /api/health: по ним пайплайн деплоя понимает, что выкатилась нужная сборка (spec 005).
 const VERSION = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8')).version;
@@ -21,7 +22,7 @@ function cors(corsOrigin) {
     res.set({
       'Access-Control-Allow-Origin': corsOrigin,
       'Access-Control-Allow-Headers': 'content-type, authorization',
-      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       'Access-Control-Max-Age': '600',
       Vary: 'Origin',
     });
@@ -30,9 +31,10 @@ function cors(corsOrigin) {
   };
 }
 
-export function createApp({ db, rates, history, jwtSecret, corsOrigin }) {
+export function createApp({ db, rates, history, nbp, jwtSecret, corsOrigin }) {
   // Без явного провайдера истории (старые тесты) — учебный ряд, валюты проверяются по rates.
   history ??= createHistoryProvider({ source: 'sample', rates });
+  nbp ??= createNbpProvider({ source: 'sample' });
 
   const app = express();
   app.use(cors(corsOrigin));
@@ -47,7 +49,7 @@ export function createApp({ db, rates, history, jwtSecret, corsOrigin }) {
   // Админ-панель (spec 007): только для role === 'admin'.
   app.use('/api/admin', requireAuth({ db, jwtSecret }), requireAdmin, adminRouter({ db }));
   // Конвертер и статистика открыты гостям (spec 006); всё личное — только после входа.
-  app.use('/api', publicRouter({ db, rates, history, auth: optionalAuth({ db, jwtSecret }) }));
+  app.use('/api', publicRouter({ db, rates, history, nbp, auth: optionalAuth({ db, jwtSecret }) }));
   app.use('/api', requireAuth({ db, jwtSecret }), apiRouter({ db, rates, history }));
 
   // Единый обработчик ошибок. Express 5 сам передаёт сюда ошибки из async-обработчиков.

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { publicUser } from '../auth.js';
 import { isExtraCurrency } from '../rates.js';
 import { EXTRA_MIN_DATE, HISTORY_PERIODS, MAX_RANGE_DAYS, daysBetween } from '../history.js';
+import { BankCode, banksView } from '../banks.js';
 
 const Currency = z
   .string()
@@ -93,8 +94,14 @@ function historySchema(today) {
 }
 
 // Открытые маршруты (spec 006): auth — optionalAuth, req.user есть только у вошедшего.
-export function publicRouter({ db, rates, history, auth }) {
+export function publicRouter({ db, rates, history, nbp, auth }) {
   const r = Router();
+
+  // Курсы покупки и продажи: NBP + банки, введённые админом (spec 008). Открыто всем.
+  r.get('/banks', async (req, res) => {
+    const currency = BankCode.parse(req.query.currency ?? 'EUR');
+    res.json(banksView({ table: await nbp.table(), banks: db.listBanks(), currency }));
+  });
 
   r.post('/convert', auth, async (req, res) => {
     const { amount, from, to } = ConvertSchema.parse(req.body);

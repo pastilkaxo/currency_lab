@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { fmtRate } from './BanksPage.jsx';
 
 // Админ-панель (specs/007-admin-panel.md). Доступ проверяет сервер (requireAdmin);
 // здесь только интерфейс.
@@ -8,6 +9,7 @@ import { useAuth } from '../auth.jsx';
 const TABS = [
   { id: 'stats', label: 'Статистика' },
   { id: 'users', label: 'Пользователи' },
+  { id: 'banks', label: 'Банки' },
 ];
 
 const dt = (iso) => new Date(iso).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
@@ -33,6 +35,7 @@ export default function AdminPage() {
         </div>
         {tab === 'stats' && <StatsTab />}
         {tab === 'users' && <UsersTab />}
+        {tab === 'banks' && <BanksTab />}
       </section>
     </div>
   );
@@ -149,6 +152,165 @@ function UsersTab() {
           ))}
         </tbody>
       </table>
+    </>
+  );
+}
+
+// Банки и их котировки (spec 008). Курсы — PLN за 1 единицу валюты.
+function BanksTab() {
+  const [banks, setBanks] = useState(null);
+  const [currencies, setCurrencies] = useState([]);
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api('/admin/banks').then((d) => setBanks(d.items)).catch((e) => setError(e.message));
+    api('/banks').then((d) => setCurrencies(d.currencies)).catch(() => {});
+  }, []);
+
+  const replace = (bank) => setBanks((list) => list.map((b) => (b.id === bank.id ? bank : b)));
+  async function run(fn) {
+    setError('');
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      setError(e.message);
+      return false;
+    }
+  }
+
+  async function add(e) {
+    e.preventDefault();
+    const ok = await run(async () => {
+      const bank = await api('/admin/banks', { method: 'POST', body: { name } });
+      setBanks((list) => [...list, bank]);
+    });
+    if (ok) setName('');
+  }
+  const rename = (bank) => {
+    const next = prompt('Новое название банка', bank.name);
+    if (next && next !== bank.name) run(async () => replace(await api(`/admin/banks/${bank.id}`, { method: 'PATCH', body: { name: next } })));
+  };
+  const remove = (bank) => {
+    if (!confirm(`Удалить банк «${bank.name}» вместе со всеми его курсами?`)) return;
+    run(async () => {
+      await api(`/admin/banks/${bank.id}`, { method: 'DELETE' });
+      setBanks((list) => list.filter((b) => b.id !== bank.id));
+    });
+  };
+
+  if (!banks) return error ? <p className="error">{error}</p> : <p className="muted">Загрузка…</p>;
+  return (
+    <>
+      <form className="row" onSubmit={add}>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Название банка, например PKO BP" aria-label="Название банка" />
+        <button>Добавить банк</button>
+      </form>
+      {error && <p className="error">{error}</p>}
+      {banks.length === 0 && <p className="muted">Банков пока нет. Добавьте первый — и введите его курсы.</p>}
+      {banks.map((bank) => (
+        <div key={bank.id} className="admin-bank">
+          <div className="admin-bank-head">
+            <h3>{bank.name}</h3>
+            <button className="link" onClick={() => rename(bank)}>
+              Переименовать
+            </button>
+            <button className="link danger" onClick={() => remove(bank)}>
+              Удалить банк
+            </button>
+          </div>
+          <BankQuotes bank={bank} currencies={currencies} run={run} onChange={replace} />
+        </div>
+      ))}
+      <p className="muted admin-note">
+        Курсы вводятся в PLN за 1 единицу валюты (для HUF и JPY — тоже за 1, например 0,012014). Покупка не может быть выше продажи.
+        На бесплатном Render данные сбрасываются при каждом передеплое.
+      </p>
+    </>
+  );
+}
+
+function BankQuotes({ bank, currencies, run, onChange }) {
+  const codes = Object.keys(bank.quotes).sort();
+  const firstFree = currencies.find((c) => !bank.quotes[c]) ?? currencies[0] ?? 'EUR';
+  const [form, setForm] = useState({ code: firstFree, bid: '', ask: '' });
+
+  // Выбор валюты с уже введённым курсом подставляет его в поля — так курс удобно поправить.
+  function pick(code) {
+    const q = bank.quotes[code];
+    setForm({ code, bid: q ? String(q.bid) : '', ask: q ? String(q.ask) : '' });
+  }
+  async function save(e) {
+    e.preventDefault();
+    const ok = await run(async () =>
+      onChange(await api(`/admin/banks/${bank.id}/quotes/${form.code}`, { method: 'PUT', body: { bid: form.bid, ask: form.ask } })),
+    );
+    if (ok) setForm((f) => ({ ...f, bid: '', ask: '' }));
+  }
+  const removeQuote = (code) =>
+    run(async () => onChange(await api(`/admin/banks/${bank.id}/quotes/${code}`, { method: 'DELETE' })));
+
+  return (
+    <>
+      {codes.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Валюта</th>
+              <th>Покупка</th>
+              <th>Продажа</th>
+              <th>Обновлено</th>
+              <th aria-label="Действия" />
+            </tr>
+          </thead>
+          <tbody>
+            {codes.map((code) => {
+              const q = bank.quotes[code];
+              return (
+                <tr key={code}>
+                  <td data-label="Валюта">{code}</td>
+                  <td data-label="Покупка">{fmtRate(q.bid)}</td>
+                  <td data-label="Продажа">{fmtRate(q.ask)}</td>
+                  <td data-label="Обновлено" className="muted">
+                    {dt(q.updatedAt)}
+                  </td>
+                  <td data-label="">
+                    <button className="link" onClick={() => pick(code)}>
+                      изменить
+                    </button>
+                    <button className="link danger" onClick={() => removeQuote(code)}>
+                      удалить
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <form className="admin-quote-form" onSubmit={save}>
+        <label>
+          Валюта
+          <select value={form.code} onChange={(e) => pick(e.target.value)}>
+            {currencies.map((c) => (
+              <option key={c} value={c}>
+                {c}
+                {bank.quotes[c] ? ' ✓' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Покупка
+          <input type="number" min="0" step="any" value={form.bid} onChange={(e) => setForm({ ...form, bid: e.target.value })} required />
+        </label>
+        <label>
+          Продажа
+          <input type="number" min="0" step="any" value={form.ask} onChange={(e) => setForm({ ...form, ask: e.target.value })} required />
+        </label>
+        <button className="ghost">Сохранить курс</button>
+      </form>
     </>
   );
 }

@@ -7,6 +7,7 @@ import ConverterPage from './pages/ConverterPage.jsx';
 import CabinetPage from './pages/CabinetPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
+import BanksPage from './pages/BanksPage.jsx';
 import { ThemeProvider, ThemeToggle } from './theme.jsx';
 import './styles.css';
 
@@ -60,6 +61,9 @@ function Layout({ children }) {
           <NavLink to="/stats" onClick={close}>
             Статистика
           </NavLink>
+          <NavLink to="/banks" onClick={close}>
+            Банки
+          </NavLink>
           {user ? (
             <>
               {user.role === 'admin' && (
@@ -102,6 +106,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/login" element={<AuthPage />} />
             <Route path="/" element={<WaitAuth><ConverterPage /></WaitAuth>} />
             <Route path="/stats" element={<WaitAuth><StatsPage /></WaitAuth>} />
+            <Route path="/banks" element={<WaitAuth><BanksPage /></WaitAuth>} />
             <Route path="/cabinet" element={<Protected><CabinetPage /></Protected>} />
             <Route path="/admin" element={<AdminOnly><AdminPage /></AdminOnly>} />
             <Route path="*" element={<Navigate to="/" replace />} />

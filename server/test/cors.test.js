@@ -48,6 +48,8 @@ test('preflight OPTIONS отвечает 204 и разрешает authorization
   assert.equal(res.status, 204);
   assert.match(res.headers.get('access-control-allow-headers'), /authorization/);
   assert.match(res.headers.get('access-control-allow-methods'), /PATCH/);
+  // PUT нужен для котировок банков в админке (spec 008).
+  assert.match(res.headers.get('access-control-allow-methods'), /PUT/);
 });
 
 test('без corsOrigin заголовки CORS не ставятся', async () => {

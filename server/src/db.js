@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from '
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-const EMPTY = { users: [], conversions: [], favorites: [] };
+const EMPTY = { users: [], conversions: [], favorites: [], banks: [] };
 
 export function createDb(file = resolve(import.meta.dirname, '../data/db.json')) {
   let state = structuredClone(EMPTY);
@@ -116,6 +116,53 @@ export function createDb(file = resolve(import.meta.dirname, '../data/db.json'))
         conversions7d: week,
         topPairs,
       };
+    },
+
+    // --- банки и их котировки (spec 008) ---
+    // { id, name, quotes: { CODE: { bid, ask, updatedAt } }, createdAt }
+    listBanks() {
+      return state.banks;
+    },
+    findBank(id) {
+      return state.banks.find((b) => b.id === id) ?? null;
+    },
+    findBankByName(name) {
+      const key = name.trim().toLowerCase();
+      return state.banks.find((b) => b.name.toLowerCase() === key) ?? null;
+    },
+    createBank(name) {
+      const bank = { id: randomUUID(), name, quotes: {}, createdAt: new Date().toISOString() };
+      state.banks.push(bank);
+      save();
+      return bank;
+    },
+    renameBank(id, name) {
+      const bank = this.findBank(id);
+      if (!bank) return null;
+      bank.name = name;
+      save();
+      return bank;
+    },
+    setQuote(id, code, { bid, ask }) {
+      const bank = this.findBank(id);
+      if (!bank) return null;
+      bank.quotes[code] = { bid, ask, updatedAt: new Date().toISOString() };
+      save();
+      return bank;
+    },
+    removeQuote(id, code) {
+      const bank = this.findBank(id);
+      if (!bank || !bank.quotes[code]) return null;
+      delete bank.quotes[code];
+      save();
+      return bank;
+    },
+    deleteBank(id) {
+      const before = state.banks.length;
+      state.banks = state.banks.filter((b) => b.id !== id);
+      if (state.banks.length === before) return false;
+      save();
+      return true;
     },
 
     // --- история конвертаций ---

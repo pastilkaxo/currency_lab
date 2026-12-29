@@ -8,6 +8,7 @@ import { createApp } from './app.js';
 import { createDb } from './db.js';
 import { createRatesProvider } from './rates.js';
 import { createHistoryProvider } from './history.js';
+import { createNbpProvider } from './nbp.js';
 
 // Подхватываем server/.env, если он есть (встроено в Node 21.7+).
 const envFile = resolve(import.meta.dirname, '../.env');
@@ -39,6 +40,7 @@ const app = createApp({
   db,
   rates,
   history: createHistoryProvider({ source: ratesSource, rates }),
+  nbp: createNbpProvider({ source: ratesSource }),
   jwtSecret,
   corsOrigin: process.env.CORS_ORIGIN,
 });
