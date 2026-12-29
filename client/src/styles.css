@@ -34,8 +34,8 @@
   -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Тему ставит data-theme на <html> (index.html + src/theme.jsx, spec 003) */
+:root[data-theme='dark'] {
     color-scheme: dark;
     --bg: #0b1020;
     --bg-glow-1: rgba(99, 102, 241, 0.22);
@@ -58,7 +58,6 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 20px 40px -12px rgba(0, 0, 0, 0.6);
     --ring: 0 0 0 4px rgba(129, 140, 248, 0.28);
-  }
 }
 
 /* ---------- База ---------- */
@@ -113,6 +112,16 @@ p { margin: 0 0 8px; }
   box-shadow: none;
 }
 .burger:hover:not(:disabled) { background: var(--accent-soft); box-shadow: none; transform: none; }
+.topbar-actions { display: flex; gap: 8px; align-items: center; order: 2; margin-left: 12px; }
+.topbar nav { order: 1; margin-left: auto; }
+.theme-toggle {
+  display: grid; place-items: center;
+  background: transparent; border: 1px solid var(--line); color: var(--ink);
+  font-size: 18px; line-height: 1; width: 40px; height: 40px; padding: 0; border-radius: 12px;
+  box-shadow: none;
+}
+.theme-toggle:hover:not(:disabled) { background: var(--accent-soft); box-shadow: none; transform: none; }
+.theme-toggle:focus-visible, .burger:focus-visible { box-shadow: var(--ring); }
 
 /* ---------- Карточки и сетка ---------- */
 .card {
@@ -283,6 +292,8 @@ tbody tr:last-child td { border-bottom: none; }
     gap: 4px;
     width: 100%;
     margin-top: 12px;
+    margin-left: 0;
+    order: 3; /* меню под строкой с логотипом и кнопками */
   }
   .topbar nav.open { display: flex; animation: rise 0.2s var(--ease) both; }
   .topbar nav a, .topbar nav button.link { border-radius: var(--radius-sm); text-align: left; }

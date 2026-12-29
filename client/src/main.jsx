@@ -6,6 +6,7 @@ import AuthPage from './pages/AuthPage.jsx';
 import ConverterPage from './pages/ConverterPage.jsx';
 import CabinetPage from './pages/CabinetPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
+import { ThemeProvider, ThemeToggle } from './theme.jsx';
 import './styles.css';
 
 function Protected({ children }) {
@@ -25,8 +26,9 @@ function Layout({ children }) {
           <span className="logo-mark" aria-hidden="true">¤</span>
           Currency Lab
         </span>
-        {user && (
-          <>
+        <div className="topbar-actions">
+          <ThemeToggle />
+          {user && (
             <button
               className="burger"
               aria-label="Меню"
@@ -35,6 +37,10 @@ function Layout({ children }) {
             >
               ☰
             </button>
+          )}
+        </div>
+        {user && (
+          <>
             <nav className={menuOpen ? 'open' : ''}>
               <NavLink to="/" onClick={close}>
                 Конвертер
@@ -65,6 +71,7 @@ function Layout({ children }) {
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
+    <ThemeProvider>
     <BrowserRouter>
       <AuthProvider>
         <Layout>
@@ -78,5 +85,6 @@ createRoot(document.getElementById('root')).render(
         </Layout>
       </AuthProvider>
     </BrowserRouter>
+    </ThemeProvider>
   </StrictMode>,
 );

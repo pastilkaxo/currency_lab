@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { useTheme } from '../theme.jsx';
 
 // Страница «Статистика курса» (спецификация specs/002-rate-stats.md).
 // Все фильтры живут в адресе страницы: ?from=USD&to=EUR,RUB&period=30d
@@ -265,7 +266,7 @@ function SourceInfo({ data }) {
 }
 
 function RateChart({ data }) {
-  const dark = useMedia('(prefers-color-scheme: dark)');
+  const dark = useTheme().theme === 'dark';
   const mobile = useMedia('(max-width: 640px)');
   const codes = data.to;
   const percent = codes.length > 1;

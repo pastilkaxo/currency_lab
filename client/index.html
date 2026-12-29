@@ -9,6 +9,18 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Ctext x='32' y='46' font-size='40' font-family='Arial,sans-serif' font-weight='700' text-anchor='middle' fill='white'%3E%C2%A4%3C/text%3E%3C/svg%3E"
     />
     <title>Currency Lab</title>
+    <script>
+      // Тема до первой отрисовки, без вспышки (spec 003). Логика как в client/src/theme.jsx.
+      (function () {
+        var m;
+        try { m = localStorage.getItem('theme'); } catch (e) {}
+        var dark =
+          m === 'dark' ? true :
+          m === 'light' ? false :
+          window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
