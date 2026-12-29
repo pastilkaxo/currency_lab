@@ -1,5 +1,9 @@
-# CI (spec 005): тесты, аудит зависимостей и сборка на каждый push и pull request.
-# Деплоя здесь нет. Этот же workflow переиспользуется первым этапом в deploy.yml.
+# CI (spec 005): проверки на каждый push и pull request. Деплоя здесь нет.
+# Три независимые задачи идут параллельно, у каждой своя ответственность, лог и статус:
+#   audit — уязвимости в зависимостях (предупреждает, не блокирует);
+#   test  — тесты сервера, JUnit-отчёт и сводка;
+#   build — сборка клиента.
+# Этот же workflow переиспользуется первым этапом в deploy.yml: деплой ждёт, пока пройдут все три.
 name: CI
 
 on:
@@ -12,10 +16,36 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Тесты и сборка
+  audit:
+    name: Аудит зависимостей
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # npm audit читает package-lock.json, установка зависимостей не нужна.
+      - name: npm audit
+        id: audit
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Сводка
+        run: |
+          if [ "${{ steps.audit.outcome }}" = "success" ]; then
+            echo "### ✅ npm audit: уязвимостей уровня high и выше нет" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::npm audit нашёл уязвимости уровня high и выше — подробности в шаге «npm audit»"
+            echo "### ⚠️ npm audit нашёл уязвимости уровня high и выше — подробности в логе задачи «Аудит зависимостей»" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  test:
+    name: Тесты сервера
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -27,29 +57,12 @@ jobs:
       - name: Установка зависимостей
         run: npm ci
 
-      - name: Аудит зависимостей (не блокирует)
-        id: audit
-        continue-on-error: true
-        run: npm audit --audit-level=high
-
-      - name: Тесты сервера
+      - name: Тесты (spec + JUnit)
         run: npm run test:ci
 
       - name: Сводка тестов
         if: always()
         run: node scripts/ci-summary.mjs reports/junit.xml
-
-      - name: Сводка аудита
-        if: always()
-        run: |
-          if [ "${{ steps.audit.outcome }}" = "success" ]; then
-            echo "### ✅ npm audit: уязвимостей уровня high и выше нет" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "### ⚠️ npm audit нашёл уязвимости уровня high и выше — подробности в логе шага «Аудит зависимостей»" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Сборка клиента (проверка)
-        run: npm run build
 
       - name: Отчёт тестов (артефакт)
         if: always()
@@ -59,6 +72,36 @@ jobs:
           path: reports/junit.xml
           retention-days: 14
           if-no-files-found: warn
+
+  build:
+    name: Сборка клиента
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Установка зависимостей
+        run: npm ci
+
+      - name: Сборка
+        run: npm run build
+
+      - name: Размер сборки
+        run: |
+          {
+            echo "### ✅ Клиент собран"
+            echo
+            echo "| Файл | Размер |"
+            echo "|---|---:|"
+            find client/dist -type f | sort | while read -r f; do
+              echo "| \`${f#client/dist/}\` | $(du -h --apparent-size "$f" | cut -f1) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Сборка клиента (артефакт)
         uses: actions/upload-artifact@v4

@@ -37,7 +37,7 @@ npm test
 
 | Событие | Что происходит |
 | --- | --- |
-| push в `master`, pull request | **CI** (`.github/workflows/ci.yml`): `npm audit`, тесты, сборка клиента. Деплоя нет. |
+| push в `master`, pull request | **CI** (`.github/workflows/ci.yml`): три параллельные задачи — «Аудит зависимостей», «Тесты сервера», «Сборка клиента». Деплоя нет. |
 | тег `vX.Y.Z` или Actions → Deploy → Run workflow | **Deploy** (`.github/workflows/deploy.yml`): тесты → сборка → сервер на Render → клиент на Pages → smoke-проверка живого сайта → GitHub Release |
 
 Каждый этап запускается только после успеха предыдущего: упавший тест останавливает выкладку.
@@ -50,7 +50,7 @@ npm run release -- patch    # или minor / major
 
 Скрипт проверит, что дерево чистое, вы на `master` и ветка совпадает с `origin`, прогонит тесты, создаст коммит и тег `vX.Y.Z` и отправит их на GitHub. Проверить без создания тега: `npm run release -- patch --dry-run`.
 
-**Отчёты:** на странице запуска в Actions есть сводка (таблица тестов, аудит, результат каждого этапа и smoke-проверки), а также артефакты `test-report` (JUnit) и `client-dist`. Они хранятся 14 дней и прикладываются к GitHub Release.
+**Отчёты:** на странице запуска в Actions есть сводка (таблица тестов, аудит, результат каждого этапа и smoke-проверки), а также артефакты `test-report` (JUnit) и `client-dist`, они хранятся 14 дней. К GitHub Release прикладываются отчёт тестов и `client-pages.zip` — та самая сборка, что ушла на Pages.
 
 **Откат:** Actions → Deploy → Run workflow на теге предыдущей версии.
 

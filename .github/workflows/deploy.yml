@@ -20,8 +20,9 @@ env:
   PAGES_ORIGIN: https://${{ github.repository_owner }}.github.io
 
 jobs:
+  # Аудит, тесты и сборка из CI — три отдельные задачи; дальше идём, только если прошли все.
   test:
-    name: 1. Тесты
+    name: 1. CI
     uses: ./.github/workflows/ci.yml
 
   build:
@@ -58,6 +59,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client/dist
+
+      # Та же сборка, что уходит на Pages, — для вложения в GitHub Release.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-pages
+          path: client/dist
+          retention-days: 14
 
   deploy-server:
     name: 3. Деплой сервера (Render)
@@ -165,13 +173,13 @@ jobs:
           path: assets
       - uses: actions/download-artifact@v4
         with:
-          name: client-dist
-          path: client-dist
+          name: client-pages
+          path: client-pages
       - name: Создание релиза
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd client-dist && zip -qr ../assets/client-dist.zip .)
+          (cd client-pages && zip -qr ../assets/client-pages.zip .)
           gh release create "$GITHUB_REF_NAME" assets/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Currency Lab $GITHUB_REF_NAME" \
@@ -199,7 +207,7 @@ jobs:
             echo
             echo "| Этап | Результат |"
             echo "|---|---|"
-            echo "| 1. Тесты | $(icon $R_TEST) $R_TEST |"
+            echo "| 1. CI: аудит, тесты, сборка | $(icon $R_TEST) $R_TEST |"
             echo "| 2. Сборка клиента | $(icon $R_BUILD) $R_BUILD |"
             echo "| 3. Сервер (Render) | $(icon $R_SERVER) $R_SERVER |"
             echo "| 4. Клиент (Pages) | $(icon $R_CLIENT) $R_CLIENT |"
