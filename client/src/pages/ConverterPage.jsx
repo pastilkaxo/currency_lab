@@ -96,11 +96,6 @@ export default function ConverterPage() {
           )}
         </div>
       )}
-
-      <aside className="placeholder">
-        <strong>LLM-ассистент</strong> появится на шаге 2: можно будет написать «сколько будет 250 долларов в
-        тенге?» обычным текстом.
-      </aside>
     </section>
   );
 }
