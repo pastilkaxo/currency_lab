@@ -19,3 +19,21 @@
 - Курсы всегда несут поле `source` (`live` или `sample`). Учебные курсы нельзя показывать как настоящие.
 - Секреты только в `server/.env`. Никогда не коммить .env и не логировать токены и ключи.
 - Сообщения для пользователя — на русском.
+
+## Тема оформления (specs/003-theme-toggle.md)
+- Две темы: светлая и тёмная. Тёмная палитра в `styles.css` включается атрибутом `:root[data-theme='dark']`, не медиазапросом. Новые цвета задаются токенами в обоих блоках.
+- Состояние темы — `client/src/theme.jsx` (`ThemeProvider`, `useTheme()`, `ThemeToggle`). Без сохранённого выбора тема следует ОС; выбор хранится в `localStorage.theme`.
+- Inline-скрипт в `client/index.html` ставит `data-theme` до отрисовки (без вспышки). Его логика должна совпадать с `theme.jsx`.
+- Цвета, которые задаются в JS (например, Recharts на StatsPage), берут тему из `useTheme().theme`, а не из `prefers-color-scheme`.
+- Автоматическую смену темы по времени суток владелец отклонил — не предлагать снова.
+
+## Проверка в браузере
+- `chromium-cli` и Playwright в проекте нет. Работает `playwright-core`, установленный во временную папку (не в проект), с `chromium.launch({ channel: 'chrome' })` — используется установленный Chrome.
+- UI-проверка с регистрацией создаёт пользователей в `server/data/db.json`. Используй адреса `@example.test` и удаляй их после проверки вместе с их `conversions` и `favorites`. Аккаунт `test@test.com` — владельца, не трогать.
+
+## Git
+- Репозиторий: https://github.com/pastilkaxo/currency_lab (ветка `master`, отслеживает `origin/master`).
+- Автор задан локально для проекта: `pastilkaxo <vlad.lemeshok@gmail.com>`. Глобальный git-конфиг не менять.
+- Вход в GitHub — через Git Credential Manager; если он запросит логин, попроси пользователя выполнить `! git ls-remote origin`. Force push не делать.
+- Один коммит — одна фича (по спецификации), сообщения на русском.
+- В Windows PowerShell 5.1 сообщение коммита передавай файлом: `git commit -F <файл>` (here-string в `-F -` не работает).
