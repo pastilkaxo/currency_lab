@@ -6,11 +6,29 @@ import { authRouter, requireAuth } from './auth.js';
 import { apiRouter } from './routes/api.js';
 import { createHistoryProvider } from './history.js';
 
-export function createApp({ db, rates, history, jwtSecret }) {
+// CORS для клиента на другом адресе (GitHub Pages, spec 004). Разрешён только один origin;
+// без corsOrigin заголовки не ставятся — в dev клиент ходит через прокси Vite.
+function cors(corsOrigin) {
+  return (req, res, next) => {
+    if (!corsOrigin || req.headers.origin !== corsOrigin) return next();
+    res.set({
+      'Access-Control-Allow-Origin': corsOrigin,
+      'Access-Control-Allow-Headers': 'content-type, authorization',
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+      'Access-Control-Max-Age': '600',
+      Vary: 'Origin',
+    });
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  };
+}
+
+export function createApp({ db, rates, history, jwtSecret, corsOrigin }) {
   // Без явного провайдера истории (старые тесты) — учебный ряд, валюты проверяются по rates.
   history ??= createHistoryProvider({ source: 'sample', rates });
 
   const app = express();
+  app.use(cors(corsOrigin));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));

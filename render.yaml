@@ -1,0 +1,21 @@
+# Сервер Currency Lab на Render (spec 004). Клиент публикуется на GitHub Pages.
+# Внимание: на бесплатном тарифе диск не постоянный — server/data/db.json сбрасывается
+# при перезапуске и передеплое.
+services:
+  - type: web
+    name: currency-lab-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start -w server
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RATES_SOURCE
+        value: live
+      - key: CORS_ORIGIN
+        value: https://pastilkaxo.github.io

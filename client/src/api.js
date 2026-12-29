@@ -1,6 +1,8 @@
 // Тонкая обёртка над fetch: подставляет токен и превращает ошибки сервера в исключения с понятным текстом.
 
 const TOKEN_KEY = 'currency-lab-token';
+// В dev пусто: /api идёт через прокси Vite. На GitHub Pages — адрес сервера на Render (spec 004).
+const API = `${import.meta.env.VITE_API_URL ?? ''}/api`;
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
@@ -10,7 +12,7 @@ export const tokenStore = {
 
 export async function api(path, { method = 'GET', body } = {}) {
   const token = tokenStore.get();
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API}${path}`, {
     method,
     headers: {
       'content-type': 'application/json',

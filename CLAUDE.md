@@ -27,9 +27,17 @@
 - Цвета, которые задаются в JS (например, Recharts на StatsPage), берут тему из `useTheme().theme`, а не из `prefers-color-scheme`.
 - Автоматическую смену темы по времени суток владелец отклонил — не предлагать снова.
 
+## Деплой (specs/004-deploy.md)
+- Клиент — GitHub Pages (https://pastilkaxo.github.io/currency_lab/), собирается `.github/workflows/pages.yml` при push в `master`. Сервер — Render по `render.yaml`.
+- Сборка клиента: `VITE_BASE` (`/currency_lab/` для Pages, иначе `/`) и `VITE_API_URL` (адрес сервера; пусто — относительный `/api` через прокси Vite).
+- Render: `CORS_ORIGIN=https://pastilkaxo.github.io`, `JWT_SECRET` генерирует Render. В GitHub — переменная репозитория `API_URL` (адрес Render, без `/` в конце).
+- На бесплатном Render `db.json` сбрасывается при перезапуске, сервис засыпает после 15 минут простоя.
+
 ## Проверка в браузере
 - `chromium-cli` и Playwright в проекте нет. Работает `playwright-core`, установленный во временную папку (не в проект), с `chromium.launch({ channel: 'chrome' })` — используется установленный Chrome.
 - UI-проверка с регистрацией создаёт пользователей в `server/data/db.json`. Используй адреса `@example.test` и удаляй их после проверки вместе с их `conversions` и `favorites`. Аккаунт `test@test.com` — владельца, не трогать.
+- В Git Bash переменные окружения с путями и URL (`VITE_BASE=/currency_lab/`, `CORS_ORIGIN=http://...`) портит конвертация путей MSYS — задавай их в PowerShell.
+- `npm start`, запущенный в фоне, оставляет дочерний node живым после выхода обёртки npm — останавливай серверы по PID процесса node.
 
 ## Git
 - Репозиторий: https://github.com/pastilkaxo/currency_lab (ветка `master`, отслеживает `origin/master`).

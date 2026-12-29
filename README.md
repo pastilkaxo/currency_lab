@@ -28,6 +28,19 @@ npm run dev
 npm test
 ```
 
+## Деплой
+
+- **Клиент** — GitHub Pages: https://pastilkaxo.github.io/currency_lab/. Собирается и публикуется workflow `.github/workflows/pages.yml` при каждом push в `master`.
+- **Сервер** — Render, по `render.yaml` (Blueprint).
+
+Однократная настройка:
+
+1. Render → New → Blueprint → этот репозиторий. В переменных сервиса задать `CORS_ORIGIN=https://pastilkaxo.github.io`; `JWT_SECRET` Render генерирует сам.
+2. GitHub → Settings → Secrets and variables → Actions → Variables: `API_URL` = адрес сервиса на Render (без `/` в конце).
+3. GitHub → Settings → Pages → Source: **GitHub Actions**.
+
+Ограничения бесплатного Render: `server/data/db.json` сбрасывается при перезапуске и передеплое (аккаунты и история пропадают); сервис засыпает после 15 минут простоя, первый запрос после этого идёт 30–60 секунд.
+
 ## Структура
 
 ```text

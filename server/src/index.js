@@ -24,6 +24,7 @@ const app = createApp({
   rates,
   history: createHistoryProvider({ source: ratesSource, rates }),
   jwtSecret,
+  corsOrigin: process.env.CORS_ORIGIN,
 });
 
 const port = Number(process.env.PORT ?? 3001);
