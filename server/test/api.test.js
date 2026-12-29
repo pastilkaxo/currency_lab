@@ -75,7 +75,29 @@ test('регистрация, вход и профиль', async () => {
 });
 
 test('без токена кабинет закрыт', async () => {
-  const r = await call('/history');
+  for (const path of ['/history', '/favorites', '/me']) {
+    const r = await call(path);
+    assert.equal(r.status, 401, path);
+  }
+  const fav = await call('/favorites', { method: 'POST', body: { from: 'USD', to: 'EUR' } });
+  assert.equal(fav.status, 401);
+});
+
+test('гость конвертирует без входа, и конвертация никуда не пишется', async () => {
+  const token = await register();
+  const guest = await call('/convert', { method: 'POST', body: { amount: 100, from: 'USD', to: 'EUR' } });
+  assert.equal(guest.status, 200);
+  assert.equal(guest.body.result, 90.9091);
+  assert.equal(guest.body.source, 'sample');
+
+  const own = await call('/convert', { method: 'POST', token, body: { amount: 5, from: 'USD', to: 'GBP' } });
+  assert.equal(own.status, 200);
+  const h = await call('/history', { token });
+  assert.deepEqual(h.body.items.map((i) => i.to), ['GBP'], 'в истории только своя конвертация');
+});
+
+test('неверный токен на открытом маршруте — 401, а не гостевой режим', async () => {
+  const r = await call('/convert', { method: 'POST', token: 'garbage', body: { amount: 1, from: 'USD', to: 'EUR' } });
   assert.equal(r.status, 401);
 });
 

@@ -46,11 +46,16 @@ export function authRouter({ db, jwtSecret }) {
   return r;
 }
 
-export function requireAuth({ db, jwtSecret }) {
+// optional: без заголовка Authorization запрос проходит как гостевой (req.user не задан).
+// Присланный, но неверный токен — всегда 401: клиент не должен молча работать с протухшей сессией.
+function authenticate({ db, jwtSecret, optional }) {
   return (req, res, next) => {
     const header = req.get('authorization') ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-    if (!token) return res.status(401).json({ error: 'Нужно войти' });
+    if (!token) {
+      if (optional && !header) return next();
+      return res.status(401).json({ error: 'Нужно войти' });
+    }
     try {
       const { sub } = jwt.verify(token, jwtSecret);
       const user = db.findUserById(sub);
@@ -62,3 +67,8 @@ export function requireAuth({ db, jwtSecret }) {
     }
   };
 }
+
+export const requireAuth = ({ db, jwtSecret }) => authenticate({ db, jwtSecret, optional: false });
+
+// Гостевой доступ (spec 006): маршруты, которые работают и без входа.
+export const optionalAuth = ({ db, jwtSecret }) => authenticate({ db, jwtSecret, optional: true });

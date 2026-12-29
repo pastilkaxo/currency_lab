@@ -15,6 +15,12 @@ function Protected({ children }) {
   return user ? children : <Navigate to="/login" replace />;
 }
 
+// Ждёт проверки сохранённого токена, чтобы у вошедшего не мелькал гостевой вид.
+function WaitAuth({ children }) {
+  const { loading } = useAuth();
+  return loading ? <p className="muted center">Загрузка…</p> : children;
+}
+
 function Layout({ children }) {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -28,26 +34,24 @@ function Layout({ children }) {
         </span>
         <div className="topbar-actions">
           <ThemeToggle />
-          {user && (
-            <button
-              className="burger"
-              aria-label="Меню"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((o) => !o)}
-            >
-              ☰
-            </button>
-          )}
+          <button
+            className="burger"
+            aria-label="Меню"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            ☰
+          </button>
         </div>
-        {user && (
-          <>
-            <nav className={menuOpen ? 'open' : ''}>
-              <NavLink to="/" onClick={close}>
-                Конвертер
-              </NavLink>
-              <NavLink to="/stats" onClick={close}>
-                Статистика
-              </NavLink>
+        <nav className={menuOpen ? 'open' : ''}>
+          <NavLink to="/" onClick={close}>
+            Конвертер
+          </NavLink>
+          <NavLink to="/stats" onClick={close}>
+            Статистика
+          </NavLink>
+          {user ? (
+            <>
               <NavLink to="/cabinet" onClick={close}>
                 Личный кабинет
               </NavLink>
@@ -60,9 +64,13 @@ function Layout({ children }) {
               >
                 Выйти
               </button>
-            </nav>
-          </>
-        )}
+            </>
+          ) : (
+            <NavLink to="/login" onClick={close}>
+              Войти
+            </NavLink>
+          )}
+        </nav>
       </header>
       <main>{children}</main>
     </>
@@ -77,9 +85,9 @@ createRoot(document.getElementById('root')).render(
         <Layout>
           <Routes>
             <Route path="/login" element={<AuthPage />} />
-            <Route path="/" element={<Protected><ConverterPage /></Protected>} />
-            <Route path="/stats" element={<Protected><StatsPage /></Protected>} />
-            <Route path="/cabinet"element={<Protected><CabinetPage /></Protected>} />
+            <Route path="/" element={<WaitAuth><ConverterPage /></WaitAuth>} />
+            <Route path="/stats" element={<WaitAuth><StatsPage /></WaitAuth>} />
+            <Route path="/cabinet" element={<Protected><CabinetPage /></Protected>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>

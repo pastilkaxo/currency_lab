@@ -100,9 +100,11 @@ async function get(query, { auth = true } = {}) {
   return { status: res.status, body: await res.json() };
 }
 
-test('без входа /rates/history отвечает 401', async () => {
+test('без входа /rates/history доступен гостю (spec 006)', async () => {
   const r = await get('from=USD&to=EUR&period=30d', { auth: false });
-  assert.equal(r.status, 401);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.source, 'sample');
+  assert.ok(r.body.points.length > 0);
 });
 
 test('sample: from=USD, to=EUR,RUB, 30d — учебный ряд за 30 дней', async () => {

@@ -1,4 +1,4 @@
-// Защищённые маршруты личного кабинета: конвертация, история, избранное, профиль.
+// Маршруты API: открытые (конвертация, статистика курса) и личного кабинета (история, избранное, профиль).
 
 import { Router } from 'express';
 import { z } from 'zod';
@@ -92,7 +92,28 @@ function historySchema(today) {
     });
 }
 
-export function apiRouter({ db, rates, history }) {
+// Открытые маршруты (spec 006): auth — optionalAuth, req.user есть только у вошедшего.
+export function publicRouter({ db, rates, history, auth }) {
+  const r = Router();
+
+  r.post('/convert', auth, async (req, res) => {
+    const { amount, from, to } = ConvertSchema.parse(req.body);
+    const result = await rates.convert(amount, from, to);
+    // Историю ведём только для вошедших; гостевые конвертации нигде не сохраняются.
+    if (req.user) db.addConversion(req.user.id, result);
+    res.json(result);
+  });
+
+  r.get('/rates/history', auth, async (req, res) => {
+    const query = historySchema(history.today()).parse(req.query);
+    res.json(await history.history(query));
+  });
+
+  return r;
+}
+
+// Маршруты личного кабинета — только после requireAuth.
+export function apiRouter({ db, rates }) {
   const r = Router();
 
   r.get('/me', (req, res) => res.json({ user: publicUser(req.user) }));
@@ -102,13 +123,6 @@ export function apiRouter({ db, rates, history }) {
     if (patch.baseCurrency) await rates.rate(patch.baseCurrency, patch.baseCurrency); // проверка, что валюта известна
     const user = db.updateUser(req.user.id, patch);
     res.json({ user: publicUser(user) });
-  });
-
-  r.post('/convert', async (req, res) => {
-    const { amount, from, to } = ConvertSchema.parse(req.body);
-    const result = await rates.convert(amount, from, to);
-    db.addConversion(req.user.id, result);
-    res.json(result);
   });
 
   r.get('/history', (req, res) => res.json({ items: db.listConversions(req.user.id) }));
@@ -126,11 +140,6 @@ export function apiRouter({ db, rates, history }) {
   r.delete('/favorites/:id', (req, res) => {
     const removed = db.removeFavorite(req.user.id, req.params.id);
     res.status(removed ? 204 : 404).end();
-  });
-
-  r.get('/rates/history', async (req, res) => {
-    const query = historySchema(history.today()).parse(req.query);
-    res.json(await history.history(query));
   });
 
   return r;

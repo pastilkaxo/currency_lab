@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import SourceBadge from '../components/SourceBadge.jsx';
@@ -10,7 +11,8 @@ export default function ConverterPage() {
   const [currencies, setCurrencies] = useState([]);
   const [sampleCurrencies, setSampleCurrencies] = useState([]);
   const [favorites, setFavorites] = useState([]);
-  const [form, setForm] = useState({ amount: '100', from: 'USD', to: user.baseCurrency });
+  // Гость (spec 006): пара по умолчанию USD → EUR, без избранного и истории.
+  const [form, setForm] = useState({ amount: '100', from: 'USD', to: user?.baseCurrency ?? 'EUR' });
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
 
@@ -21,8 +23,9 @@ export default function ConverterPage() {
         setSampleCurrencies(d.sampleCurrencies ?? []);
       })
       .catch((e) => setError(e.message));
-    api('/favorites').then((d) => setFavorites(d.items)).catch(() => {});
-  }, []);
+    if (user) api('/favorites').then((d) => setFavorites(d.items)).catch(() => {});
+    else setFavorites([]);
+  }, [user]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -82,9 +85,15 @@ export default function ConverterPage() {
           <p className="muted">
             1 {result.from} = {fmt(result.rate, result.to)} <SourceBadge source={result.source} provider={result.provider} date={result.date} />
           </p>
-          <button className="ghost" onClick={addFavorite}>
-            ☆ В избранное: {result.from} → {result.to}
-          </button>
+          {user ? (
+            <button className="ghost" onClick={addFavorite}>
+              ☆ В избранное: {result.from} → {result.to}
+            </button>
+          ) : (
+            <p className="muted">
+              <Link to="/login">Войдите</Link>, чтобы сохранять избранное и историю конвертаций.
+            </p>
+          )}
         </div>
       )}
 

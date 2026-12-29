@@ -346,6 +346,7 @@ function RateChart({ data }) {
 /* ---------- Страница ---------- */
 
 export default function StatsPage() {
+  const { user } = useAuth();
   const [currencies, setCurrencies] = useState(null);
   const { from, to, period, start, end, custom, update, fallbackTo, ready } = useFilters(currencies);
   const [favorites, setFavorites] = useState([]);
@@ -361,8 +362,10 @@ export default function StatsPage() {
         setCurrencies([]);
         setError(e.message);
       });
-    api('/favorites').then((d) => setFavorites(d.items)).catch(() => {});
-  }, []);
+    // Избранное есть только у вошедших (spec 006).
+    if (user) api('/favorites').then((d) => setFavorites(d.items)).catch(() => {});
+    else setFavorites([]);
+  }, [user]);
 
   // Строка запроса к серверу; меняется только при смене фильтров.
   const query = useMemo(() => {
