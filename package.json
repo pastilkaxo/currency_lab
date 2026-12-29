@@ -1,0 +1,15 @@
+{
+  "name": "currency-lab",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Учебный конвертер валют с личным кабинетом и LLM-ассистентом. Каждый модуль курса — отдельная фича.",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "test": "npm test -w server",
+    "build": "npm run build -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
