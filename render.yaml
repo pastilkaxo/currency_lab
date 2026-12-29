@@ -19,3 +19,8 @@ services:
         value: live
       - key: CORS_ORIGIN
         value: https://pastilkaxo.github.io
+      # Администратор (spec 007): значения вводятся в панели Render, в git их нет.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

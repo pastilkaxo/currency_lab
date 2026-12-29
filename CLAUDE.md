@@ -17,6 +17,7 @@
 - Всё, что приходит от клиента, проверяется zod-схемой на сервере.
 - Любой запрос к данным фильтруется по `req.user.id`. Пользователь не видит и не меняет чужие записи.
 - Гостевой доступ (specs/006-guest-access.md): `POST /api/convert` и `GET /api/rates/history` открыты через `optionalAuth` (`publicRouter`); гостевая конвертация в историю не пишется. Всё личное (`/me`, `/history`, `/favorites`) — только через `requireAuth` (`apiRouter`). На клиенте `/` и `/stats` доступны без входа, `/cabinet` — за `Protected`.
+- Админ-панель (specs/007-admin-panel.md): роль `user.role` (`user` | `admin`), маршруты `/api/admin/*` — за `requireAuth` + `requireAdmin` (`server/src/routes/admin.js`). Роль через регистрацию не задаётся; администратор создаётся при старте из `ADMIN_EMAIL`/`ADMIN_PASSWORD` (`db.ensureAdmin`). Эти значения — только в env (`server/.env`, панель Render), не в git и не в логах. Клиентская обёртка `AdminOnly` — удобство, права проверяет сервер.
 - Курсы всегда несут поле `source` (`live` или `sample`). Учебные курсы нельзя показывать как настоящие.
 - Секреты только в `server/.env`. Никогда не коммить .env и не логировать токены и ключи.
 - Сообщения для пользователя — на русском.

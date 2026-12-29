@@ -261,6 +261,18 @@ tbody tr { transition: background 0.12s var(--ease); }
 tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
 tbody tr:last-child td { border-bottom: none; }
 
+/* ---------- Админ-панель (spec 007) ---------- */
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.admin-tile {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+  font-size: 13px;
+}
+.admin-tile-value { font-size: 26px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.admin-note { font-size: 13px; }
+button.link.danger { color: var(--error); }
+
 /* ---------- Доступность ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

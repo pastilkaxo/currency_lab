@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import express from 'express';
 import { ZodError } from 'zod';
-import { authRouter, optionalAuth, requireAuth } from './auth.js';
+import { authRouter, optionalAuth, requireAdmin, requireAuth } from './auth.js';
 import { apiRouter, publicRouter } from './routes/api.js';
+import { adminRouter } from './routes/admin.js';
 import { createHistoryProvider } from './history.js';
 
 // Версия и коммит для /api/health: по ним пайплайн деплоя понимает, что выкатилась нужная сборка (spec 005).
@@ -43,6 +44,8 @@ export function createApp({ db, rates, history, jwtSecret, corsOrigin }) {
   app.get('/api/currencies', async (req, res) => res.json(await rates.currencies()));
 
   app.use('/api/auth', authRouter({ db, jwtSecret }));
+  // Админ-панель (spec 007): только для role === 'admin'.
+  app.use('/api/admin', requireAuth({ db, jwtSecret }), requireAdmin, adminRouter({ db }));
   // Конвертер и статистика открыты гостям (spec 006); всё личное — только после входа.
   app.use('/api', publicRouter({ db, rates, history, auth: optionalAuth({ db, jwtSecret }) }));
   app.use('/api', requireAuth({ db, jwtSecret }), apiRouter({ db, rates, history }));

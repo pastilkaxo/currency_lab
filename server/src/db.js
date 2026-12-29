@@ -32,13 +32,14 @@ export function createDb(file = resolve(import.meta.dirname, '../data/db.json'))
     findUserById(id) {
       return state.users.find((u) => u.id === id) ?? null;
     },
-    createUser({ email, name, passwordHash, baseCurrency = 'RUB' }) {
+    createUser({ email, name, passwordHash, baseCurrency = 'RUB', role = 'user' }) {
       const user = {
         id: randomUUID(),
         email: email.toLowerCase(),
         name,
         passwordHash,
         baseCurrency,
+        role,
         createdAt: new Date().toISOString(),
       };
       state.users.push(user);
@@ -51,6 +52,70 @@ export function createDb(file = resolve(import.meta.dirname, '../data/db.json'))
       Object.assign(user, patch);
       save();
       return user;
+    },
+
+    // --- администрирование (spec 007) ---
+    // Админ задаётся через ADMIN_EMAIL / ADMIN_PASSWORD: создаём или повышаем, пароль из env — источник истины.
+    ensureAdmin({ email, passwordHash, name = 'Администратор' }) {
+      const existing = this.findUserByEmail(email);
+      if (existing) {
+        existing.role = 'admin';
+        existing.passwordHash = passwordHash;
+        save();
+        return existing;
+      }
+      return this.createUser({ email, name, passwordHash, role: 'admin' });
+    },
+    listUsers() {
+      return state.users.map((u) => ({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        role: u.role ?? 'user',
+        createdAt: u.createdAt,
+        conversions: state.conversions.filter((c) => c.userId === u.id).length,
+        favorites: state.favorites.filter((f) => f.userId === u.id).length,
+      }));
+    },
+    // Удаляет пользователя вместе со всеми его данными. Возвращает false, если такого нет.
+    deleteUser(id) {
+      const before = state.users.length;
+      state.users = state.users.filter((u) => u.id !== id);
+      if (state.users.length === before) return false;
+      state.conversions = state.conversions.filter((c) => c.userId !== id);
+      state.favorites = state.favorites.filter((f) => f.userId !== id);
+      save();
+      return true;
+    },
+    stats(now = new Date()) {
+      const dayStart = new Date(now);
+      dayStart.setHours(0, 0, 0, 0);
+      const weekAgo = new Date(now.getTime() - 7 * 86400000);
+      const pairs = new Map();
+      let today = 0;
+      let week = 0;
+      for (const c of state.conversions) {
+        const at = new Date(c.createdAt);
+        if (at >= dayStart) today++;
+        if (at >= weekAgo) week++;
+        const key = `${c.from}→${c.to}`;
+        pairs.set(key, (pairs.get(key) ?? 0) + 1);
+      }
+      const topPairs = [...pairs.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, 5)
+        .map(([key, count]) => {
+          const [from, to] = key.split('→');
+          return { from, to, count };
+        });
+      return {
+        users: state.users.length,
+        admins: state.users.filter((u) => u.role === 'admin').length,
+        conversionsTotal: state.conversions.length,
+        conversionsToday: today,
+        conversions7d: week,
+        topPairs,
+      };
     },
 
     // --- история конвертаций ---

@@ -17,7 +17,7 @@ const LoginSchema = z.object({
 });
 
 export function publicUser(u) {
-  return { id: u.id, email: u.email, name: u.name, baseCurrency: u.baseCurrency, createdAt: u.createdAt };
+  return { id: u.id, email: u.email, name: u.name, baseCurrency: u.baseCurrency, role: u.role ?? 'user', createdAt: u.createdAt };
 }
 
 export function authRouter({ db, jwtSecret }) {
@@ -72,3 +72,9 @@ export const requireAuth = ({ db, jwtSecret }) => authenticate({ db, jwtSecret, 
 
 // Гостевой доступ (spec 006): маршруты, которые работают и без входа.
 export const optionalAuth = ({ db, jwtSecret }) => authenticate({ db, jwtSecret, optional: true });
+
+// Только для администратора (spec 007). Ставится после requireAuth.
+export function requireAdmin(req, res, next) {
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Нужны права администратора' });
+  next();
+}

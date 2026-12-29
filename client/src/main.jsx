@@ -6,6 +6,7 @@ import AuthPage from './pages/AuthPage.jsx';
 import ConverterPage from './pages/ConverterPage.jsx';
 import CabinetPage from './pages/CabinetPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
+import AdminPage from './pages/AdminPage.jsx';
 import { ThemeProvider, ThemeToggle } from './theme.jsx';
 import './styles.css';
 
@@ -13,6 +14,15 @@ function Protected({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <p className="muted center">Загрузка…</p>;
   return user ? children : <Navigate to="/login" replace />;
+}
+
+// Только для администратора (spec 007): гость — на вход, обычный пользователь — на главную.
+// Это удобство интерфейса; настоящая проверка прав — requireAdmin на сервере.
+function AdminOnly({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <p className="muted center">Загрузка…</p>;
+  if (!user) return <Navigate to="/login" replace />;
+  return user.role === 'admin' ? children : <Navigate to="/" replace />;
 }
 
 // Ждёт проверки сохранённого токена, чтобы у вошедшего не мелькал гостевой вид.
@@ -52,6 +62,11 @@ function Layout({ children }) {
           </NavLink>
           {user ? (
             <>
+              {user.role === 'admin' && (
+                <NavLink to="/admin" onClick={close}>
+                  Админка
+                </NavLink>
+              )}
               <NavLink to="/cabinet" onClick={close}>
                 Личный кабинет
               </NavLink>
@@ -88,6 +103,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/" element={<WaitAuth><ConverterPage /></WaitAuth>} />
             <Route path="/stats" element={<WaitAuth><StatsPage /></WaitAuth>} />
             <Route path="/cabinet" element={<Protected><CabinetPage /></Protected>} />
+            <Route path="/admin" element={<AdminOnly><AdminPage /></AdminOnly>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>
