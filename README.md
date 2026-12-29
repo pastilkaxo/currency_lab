@@ -30,14 +30,36 @@ npm test
 
 ## Деплой
 
-- **Клиент** — GitHub Pages: https://pastilkaxo.github.io/currency_lab/. Собирается и публикуется workflow `.github/workflows/pages.yml` при каждом push в `master`.
-- **Сервер** — Render, по `render.yaml` (Blueprint).
+- **Клиент** — GitHub Pages: https://pastilkaxo.github.io/currency_lab/
+- **Сервер** — Render, по `render.yaml` (Blueprint): https://currency-lab-api.onrender.com/api/health
 
-Однократная настройка:
+### CI/CD (specs/005-ci-cd.md)
 
-1. Render → New → Blueprint → этот репозиторий. В переменных сервиса задать `CORS_ORIGIN=https://pastilkaxo.github.io`; `JWT_SECRET` Render генерирует сам.
-2. GitHub → Settings → Secrets and variables → Actions → Variables: `API_URL` = адрес сервиса на Render (без `/` в конце).
-3. GitHub → Settings → Pages → Source: **GitHub Actions**.
+| Событие | Что происходит |
+| --- | --- |
+| push в `master`, pull request | **CI** (`.github/workflows/ci.yml`): `npm audit`, тесты, сборка клиента. Деплоя нет. |
+| тег `vX.Y.Z` или Actions → Deploy → Run workflow | **Deploy** (`.github/workflows/deploy.yml`): тесты → сборка → сервер на Render → клиент на Pages → smoke-проверка живого сайта → GitHub Release |
+
+Каждый этап запускается только после успеха предыдущего: упавший тест останавливает выкладку.
+
+**Выпустить релиз:**
+
+```bash
+npm run release -- patch    # или minor / major
+```
+
+Скрипт проверит, что дерево чистое, вы на `master` и ветка совпадает с `origin`, прогонит тесты, создаст коммит и тег `vX.Y.Z` и отправит их на GitHub. Проверить без создания тега: `npm run release -- patch --dry-run`.
+
+**Отчёты:** на странице запуска в Actions есть сводка (таблица тестов, аудит, результат каждого этапа и smoke-проверки), а также артефакты `test-report` (JUnit) и `client-dist`. Они хранятся 14 дней и прикладываются к GitHub Release.
+
+**Откат:** Actions → Deploy → Run workflow на теге предыдущей версии.
+
+### Однократная настройка
+
+1. Render → New → Blueprint → этот репозиторий. `JWT_SECRET` Render генерирует сам, `CORS_ORIGIN` задан в `render.yaml`.
+2. Render → сервис → Settings → **Deploy Hook** → скопировать URL → GitHub → Settings → Secrets and variables → Actions → **Secrets**: `RENDER_DEPLOY_HOOK_URL`.
+3. Там же, во вкладке **Variables**: `API_URL` = адрес сервиса на Render (без `/` в конце).
+4. GitHub → Settings → Pages → Source: **GitHub Actions**. Для бесплатного Pages репозиторий должен быть публичным.
 
 Ограничения бесплатного Render: `server/data/db.json` сбрасывается при перезапуске и передеплое (аккаунты и история пропадают); сервис засыпает после 15 минут простоя, первый запрос после этого идёт 30–60 секунд.
 

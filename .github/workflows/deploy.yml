@@ -1,0 +1,211 @@
+# Деплой (spec 005): запускается тегом vX.Y.Z (npm run release) или вручную.
+# Этапы строго по порядку: тесты → сборка → сервер (Render) → клиент (Pages) → smoke → GitHub Release.
+name: Deploy
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Два деплоя одновременно не идут; начатый деплой не отменяется.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  API_URL: ${{ vars.API_URL }}
+  PAGES_ORIGIN: https://${{ github.repository_owner }}.github.io
+
+jobs:
+  test:
+    name: 1. Тесты
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: 2. Сборка клиента
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Проверка настроек
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::error::Не задана переменная репозитория API_URL (адрес сервера на Render)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Сборка для GitHub Pages
+        run: npm run build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_API_URL: ${{ vars.API_URL }}
+
+      # Прямые ссылки (/currency_lab/stats) Pages отдаёт через 404.html — пусть это будет то же приложение.
+      - run: cp client/dist/index.html client/dist/404.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: client/dist
+
+  deploy-server:
+    name: 3. Деплой сервера (Render)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Запуск деплоя на Render
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Не задан секрет RENDER_DEPLOY_HOOK_URL (Render → Settings → Deploy Hook)."
+            exit 1
+          fi
+          sep='?'; case "$HOOK" in *\?*) sep='&';; esac
+          # -o /dev/null: ответ хука не печатаем; URL хука — секрет, GitHub маскирует его в логах.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${HOOK}${sep}ref=${GITHUB_SHA}")
+          echo "Render ответил HTTP $code"
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ] || { echo "::error::Render не принял деплой (HTTP $code)"; exit 1; }
+
+      - name: Ожидание новой версии на Render
+        run: |
+          deadline=$(( $(date +%s) + 600 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            body=$(curl -s -m 60 "$API_URL/api/health" || true)
+            commit=$(echo "$body" | jq -r '.commit // empty' 2>/dev/null || true)
+            echo "$(date +%T) health: ${body:-нет ответа}"
+            if [ "$commit" = "$GITHUB_SHA" ]; then
+              echo "### ✅ Сервер обновлён: \`${GITHUB_SHA:0:7}\`, версия $(echo "$body" | jq -r .version)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::За 10 минут Render не выкатил коммит ${GITHUB_SHA:0:7}. Проверьте вкладку Events/Logs сервиса на Render."
+          exit 1
+
+  deploy-client:
+    name: 4. Деплой клиента (Pages)
+    needs: deploy-server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  smoke:
+    name: 5. Smoke-проверка
+    needs: deploy-client
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PAGE_URL: ${{ needs.deploy-client.outputs.page_url }}
+    steps:
+      - name: Проверка живого сайта
+        run: |
+          fails=0
+          rows=""
+          check() { # $1 — название, $2 — команда
+            if eval "$2"; then rows+="| ✅ | $1 |\n"; else rows+="| ❌ | $1 |\n"; fails=$((fails+1)); fi
+          }
+          page="${PAGE_URL%/}"
+
+          check "API /health отвечает и показывает коммит ${GITHUB_SHA:0:7}" \
+            '[ "$(curl -sf -m 60 "$API_URL/api/health" | jq -r .commit)" = "$GITHUB_SHA" ]'
+          check "CORS preflight с $PAGES_ORIGIN → 204" \
+            'curl -s -m 30 -o /dev/null -D h.txt -w "%{http_code}" -X OPTIONS "$API_URL/api/auth/login" -H "Origin: $PAGES_ORIGIN" -H "Access-Control-Request-Method: POST" | grep -q 204 && grep -qi "access-control-allow-origin: $PAGES_ORIGIN" h.txt'
+          check "API /currencies отвечает и помечает источник курсов" \
+            'curl -sf -m 30 "$API_URL/api/currencies" | jq -e ".source == \"live\" or .source == \"sample\"" > /dev/null'
+          check "Главная страница Pages отдаёт приложение" \
+            'curl -sf -m 30 "$page/" | grep -q "id=\"root\""'
+          check "Прямая ссылка /stats отдаёт приложение" \
+            'curl -s -m 30 "$page/stats" | grep -q "id=\"root\""'
+
+          {
+            echo "### $([ $fails -eq 0 ] && echo ✅ || echo ❌) Smoke-проверка"
+            echo
+            echo "| | Проверка |"
+            echo "|---|---|"
+            printf "$rows"
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf "$rows"
+          [ $fails -eq 0 ]
+
+  release:
+    name: 6. GitHub Release
+    needs: smoke
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-report
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-dist
+          path: client-dist
+      - name: Создание релиза
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd client-dist && zip -qr ../assets/client-dist.zip .)
+          gh release create "$GITHUB_REF_NAME" assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Currency Lab $GITHUB_REF_NAME" \
+            --generate-notes
+
+  summary:
+    name: Итог
+    needs: [test, build, deploy-server, deploy-client, smoke, release]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Итоговая сводка
+        env:
+          R_TEST: ${{ needs.test.result }}
+          R_BUILD: ${{ needs.build.result }}
+          R_SERVER: ${{ needs.deploy-server.result }}
+          R_CLIENT: ${{ needs.deploy-client.result }}
+          R_SMOKE: ${{ needs.smoke.result }}
+          R_RELEASE: ${{ needs.release.result }}
+          PAGE_URL: ${{ needs.deploy-client.outputs.page_url }}
+        run: |
+          icon() { case "$1" in success) echo "✅";; skipped) echo "⏭️";; cancelled) echo "⏹️";; *) echo "❌";; esac; }
+          {
+            echo "## Деплой ${GITHUB_REF_NAME} (\`${GITHUB_SHA:0:7}\`)"
+            echo
+            echo "| Этап | Результат |"
+            echo "|---|---|"
+            echo "| 1. Тесты | $(icon $R_TEST) $R_TEST |"
+            echo "| 2. Сборка клиента | $(icon $R_BUILD) $R_BUILD |"
+            echo "| 3. Сервер (Render) | $(icon $R_SERVER) $R_SERVER |"
+            echo "| 4. Клиент (Pages) | $(icon $R_CLIENT) $R_CLIENT |"
+            echo "| 5. Smoke-проверка | $(icon $R_SMOKE) $R_SMOKE |"
+            echo "| 6. GitHub Release | $(icon $R_RELEASE) $R_RELEASE |"
+            echo
+            echo "- Сайт: ${PAGE_URL:-—}"
+            echo "- API: ${API_URL:-—}/api/health"
+          } >> "$GITHUB_STEP_SUMMARY"

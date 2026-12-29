@@ -40,6 +40,14 @@ async function register(email = `u${Math.random()}@test.dev`) {
   return r.body.token;
 }
 
+test('health отдаёт версию и коммит сборки', async () => {
+  const r = await call('/health');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.ok, true);
+  assert.match(r.body.version, /^\d+\.\d+\.\d+/);
+  assert.equal(typeof r.body.commit, 'string');
+});
+
 test('список валют доступен без входа и помечен источником', async () => {
   const r = await call('/currencies');
   assert.equal(r.status, 200);

@@ -5,4 +5,5 @@ dist/
 !.env.example
 server/data/
 *.log
+reports/
 docs/

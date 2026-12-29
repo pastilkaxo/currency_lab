@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
     "test": "npm test -w server",
-    "build": "npm run build -w client"
+    "build": "npm run build -w client",
+    "test:ci": "node -e \"require('fs').mkdirSync('reports',{recursive:true})\" && npm run test:ci -w server",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

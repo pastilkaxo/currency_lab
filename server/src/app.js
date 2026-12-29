@@ -1,10 +1,16 @@
 // Сборка приложения отдельно от запуска: так его удобно тестировать без реального порта.
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import express from 'express';
 import { ZodError } from 'zod';
 import { authRouter, requireAuth } from './auth.js';
 import { apiRouter } from './routes/api.js';
 import { createHistoryProvider } from './history.js';
+
+// Версия и коммит для /api/health: по ним пайплайн деплоя понимает, что выкатилась нужная сборка (spec 005).
+const VERSION = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8')).version;
+const COMMIT = process.env.RENDER_GIT_COMMIT || 'local';
 
 // CORS для клиента на другом адресе (GitHub Pages, spec 004). Разрешён только один origin;
 // без corsOrigin заголовки не ставятся — в dev клиент ходит через прокси Vite.
@@ -31,7 +37,7 @@ export function createApp({ db, rates, history, jwtSecret, corsOrigin }) {
   app.use(cors(corsOrigin));
   app.use(express.json({ limit: '100kb' }));
 
-  app.get('/api/health', (req, res) => res.json({ ok: true }));
+  app.get('/api/health', (req, res) => res.json({ ok: true, version: VERSION, commit: COMMIT }));
 
   // Список валют открыт без входа: он нужен и на странице логина.
   app.get('/api/currencies', async (req, res) => res.json(await rates.currencies()));

@@ -33,6 +33,12 @@
 - Render: `CORS_ORIGIN=https://pastilkaxo.github.io`, `JWT_SECRET` генерирует Render. В GitHub — переменная репозитория `API_URL` (адрес Render, без `/` в конце).
 - На бесплатном Render `db.json` сбрасывается при перезапуске, сервис засыпает после 15 минут простоя.
 
+## CI/CD (specs/005-ci-cd.md)
+- Push в `master` запускает только CI (`ci.yml`), он ничего не деплоит. Деплой — только тегом `vX.Y.Z` через `npm run release -- patch|minor|major` (или Run workflow в `deploy.yml`).
+- Render не деплоит сам (`autoDeploy: false`): сервер выкатывает пайплайн через секрет `RENDER_DEPLOY_HOOK_URL` и ждёт, пока `/api/health` покажет нужный `commit`.
+- Релиз — внешнее действие (прод и GitHub Release): запускай `npm run release` только по прямой просьбе пользователя.
+- Перед коммитом изменений CI прогоняй `npm run test:ci` и `node scripts/ci-summary.mjs` локально.
+
 ## Проверка в браузере
 - `chromium-cli` и Playwright в проекте нет. Работает `playwright-core`, установленный во временную папку (не в проект), с `chromium.launch({ channel: 'chrome' })` — используется установленный Chrome.
 - UI-проверка с регистрацией создаёт пользователей в `server/data/db.json`. Используй адреса `@example.test` и удаляй их после проверки вместе с их `conversions` и `favorites`. Аккаунт `test@test.com` — владельца, не трогать.

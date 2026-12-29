@@ -1,0 +1,68 @@
+# CI (spec 005): тесты, аудит зависимостей и сборка на каждый push и pull request.
+# Деплоя здесь нет. Этот же workflow переиспользуется первым этапом в deploy.yml.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Тесты и сборка
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Установка зависимостей
+        run: npm ci
+
+      - name: Аудит зависимостей (не блокирует)
+        id: audit
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Тесты сервера
+        run: npm run test:ci
+
+      - name: Сводка тестов
+        if: always()
+        run: node scripts/ci-summary.mjs reports/junit.xml
+
+      - name: Сводка аудита
+        if: always()
+        run: |
+          if [ "${{ steps.audit.outcome }}" = "success" ]; then
+            echo "### ✅ npm audit: уязвимостей уровня high и выше нет" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### ⚠️ npm audit нашёл уязвимости уровня high и выше — подробности в логе шага «Аудит зависимостей»" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Сборка клиента (проверка)
+        run: npm run build
+
+      - name: Отчёт тестов (артефакт)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: reports/junit.xml
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Сборка клиента (артефакт)
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-dist
+          path: client/dist
+          retention-days: 14
