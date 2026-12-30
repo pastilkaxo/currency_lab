@@ -1,7 +1,7 @@
 {
   "name": "currency-lab",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Учебный конвертер валют с личным кабинетом и LLM-ассистентом. Каждый модуль курса — отдельная фича.",
   "workspaces": [
     "server",
