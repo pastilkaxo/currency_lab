@@ -77,6 +77,7 @@ npm run release -- patch    # или minor / major
 2. Render → сервис → Settings → **Deploy Hook** → скопировать URL → GitHub → Settings → Secrets and variables → Actions → **Secrets**: `RENDER_DEPLOY_HOOK_URL`.
 3. Там же, во вкладке **Variables**: `API_URL` = адрес сервиса на Render (без `/` в конце).
 4. GitHub → Settings → Pages → Source: **GitHub Actions**. Для бесплатного Pages репозиторий должен быть публичным.
+5. GitHub → Settings → Environments → `github-pages` → Deployment branches and tags → **Add deployment branch or tag rule** → Ref type **Tag**, шаблон `v*`. Без этого правила деплой по тегу в Pages отклоняется.
 
 Ограничения бесплатного Render: `server/data/db.json` сбрасывается при перезапуске и передеплое (аккаунты и история пропадают); сервис засыпает после 15 минут простоя, первый запрос после этого идёт 30–60 секунд.
 
